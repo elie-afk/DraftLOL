@@ -1,0 +1,996 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>League of Legends - Draft Simulator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Beaufort+for+LoL:wght@400;700&family=Spiegel:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Spiegel', sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Background animation */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Aatrox_0.jpg') center/cover no-repeat;
+            opacity: 0.1;
+            z-index: -1;
+            animation: backgroundShift 20s ease-in-out infinite;
+        }
+
+        @keyframes backgroundShift {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            50% { transform: scale(1.05) rotate(1deg); }
+        }
+
+        .header {
+            text-align: center;
+            padding: 20px 0;
+            background: rgba(0, 0, 0, 0.8);
+            border-bottom: 2px solid #c89b3c;
+        }
+
+        .header h1 {
+            font-family: 'Beaufort for LoL', serif;
+            font-size: 2.5rem;
+            color: #c89b3c;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            margin-bottom: 10px;
+        }
+
+        .phase-indicator {
+            font-size: 1.2rem;
+            color: #f0e6d2;
+            margin-bottom: 10px;
+        }
+
+        .timer {
+            font-size: 1.5rem;
+            color: #c89b3c;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+        }
+
+        .draft-container {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+            gap: 20px;
+        }
+
+        .team-section {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 20px;
+            border: 3px solid;
+            position: relative;
+        }
+
+        .team-blue {
+            border-color: #4a9eff;
+            box-shadow: 0 0 20px rgba(74, 158, 255, 0.3);
+        }
+
+        .team-red {
+            border-color: #ff4757;
+            box-shadow: 0 0 20px rgba(255, 71, 87, 0.3);
+        }
+
+        .team-title {
+            text-align: center;
+            font-family: 'Beaufort for LoL', serif;
+            font-size: 1.8rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .team-blue .team-title {
+            color: #4a9eff;
+        }
+
+        .team-red .team-title {
+            color: #ff4757;
+        }
+
+        .bans-section, .picks-section {
+            margin-bottom: 25px;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            color: #f0e6d2;
+            text-align: center;
+        }
+
+        .champion-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .champion-slot {
+            width: 60px;
+            height: 60px;
+            border: 2px solid #463714;
+            border-radius: 8px;
+            background: rgba(20, 20, 20, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .champion-slot:hover {
+            border-color: #c89b3c;
+            box-shadow: 0 0 10px rgba(200, 155, 60, 0.5);
+            transform: scale(1.05);
+        }
+
+        .champion-slot.banned {
+            background: rgba(50, 50, 50, 0.8);
+            border-color: #666;
+            opacity: 0.5;
+        }
+
+        .champion-slot.picked {
+            border-color: #c89b3c;
+            background: rgba(200, 155, 60, 0.2);
+        }
+
+        .champion-slot img {
+            width: 50px;
+            height: 50px;
+            border-radius: 6px;
+            object-fit: cover;
+        }
+
+        .champion-slot .champion-name {
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.7rem;
+            color: #f0e6d2;
+            white-space: nowrap;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+        }
+
+        .champions-pool {
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px;
+            max-width: 1200px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .champions-pool h3 {
+            text-align: center;
+            font-family: 'Beaufort for LoL', serif;
+            font-size: 1.5rem;
+            color: #c89b3c;
+            margin-bottom: 20px;
+        }
+
+        .champions-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 10px;
+            border: 2px solid #463714;
+            border-radius: 10px;
+            background: rgba(20, 20, 20, 0.5);
+        }
+
+        .champion-item {
+            width: 80px;
+            height: 80px;
+            border: 2px solid #463714;
+            border-radius: 8px;
+            background: rgba(30, 30, 30, 0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .champion-item:hover {
+            border-color: #c89b3c;
+            box-shadow: 0 0 15px rgba(200, 155, 60, 0.6);
+            transform: scale(1.1);
+        }
+
+        .champion-item.unavailable {
+            opacity: 0.3;
+            cursor: not-allowed;
+            filter: grayscale(100%);
+        }
+
+        .champion-item img {
+            width: 60px;
+            height: 60px;
+            border-radius: 6px;
+            object-fit: cover;
+        }
+
+        .champion-item .name {
+            font-size: 0.6rem;
+            color: #f0e6d2;
+            text-align: center;
+            margin-top: 2px;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+        }
+
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #c89b3c, #f0e6d2);
+            color: #1e2328;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 0 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn:hover {
+            background: linear-gradient(45deg, #f0e6d2, #c89b3c);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(200, 155, 60, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .current-turn {
+            text-align: center;
+            font-size: 1.2rem;
+            color: #c89b3c;
+            margin: 20px 0;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .draft-phase {
+            text-align: center;
+            font-size: 1.1rem;
+            color: #f0e6d2;
+            margin: 10px 0;
+        }
+
+        /* Styles pour l'affichage des équipes finales */
+        .teams-display {
+            background: rgba(0, 0, 0, 0.8);
+            margin: 20px;
+            border-radius: 15px;
+            padding: 20px;
+            border: 2px solid #c89b3c;
+        }
+
+        .teams-container {
+            display: flex;
+            justify-content: space-between;
+            gap: 30px;
+            margin-bottom: 20px;
+        }
+
+        .final-team {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 10px;
+            padding: 20px;
+            border: 3px solid;
+        }
+
+        .final-team.team-blue {
+            border-color: #4a9eff;
+            box-shadow: 0 0 20px rgba(74, 158, 255, 0.3);
+        }
+
+        .final-team.team-red {
+            border-color: #ff4757;
+            box-shadow: 0 0 20px rgba(255, 71, 87, 0.3);
+        }
+
+        .final-team h3 {
+            text-align: center;
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            color: #c89b3c;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .team-roles {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .role-slot {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .role-label {
+            font-weight: bold;
+            color: #f0e6d2;
+            min-width: 80px;
+        }
+
+        .player-name {
+            color: #c89b3c;
+            font-weight: 600;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+        }
+
+        .teams-controls {
+            text-align: center;
+        }
+
+        /* Animations */
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 5px rgba(200, 155, 60, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(200, 155, 60, 0.8); }
+        }
+
+        .glowing {
+            animation: glow 1s ease-in-out infinite;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .draft-container {
+                flex-direction: column;
+            }
+            
+            .champions-list {
+                grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+            }
+            
+            .champion-item {
+                width: 70px;
+                height: 70px;
+            }
+            
+            .champion-item img {
+                width: 50px;
+                height: 50px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .champion-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            
+            .champions-list {
+                grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            }
+            
+            .champion-item {
+                width: 60px;
+                height: 60px;
+            }
+            
+            .champion-item img {
+                width: 40px;
+                height: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>League of Legends</h1>
+        <div class="phase-indicator" id="phaseIndicator">Phase de Draft de ElieTePineTaMere</div>
+        <div class="timer" id="timer">30</div>
+        <div class="draft-phase" id="draftPhase">Prêt à commencer</div>
+    </div>
+
+    <!-- Section des équipes finales -->
+    <div class="teams-display" id="teamsDisplay" style="display: none;">
+        <div class="teams-container">
+            <div class="final-team team-blue">
+                <h3>Équipe Bleue</h3>
+                <div class="team-roles">
+                    <div class="role-slot"><span class="role-label">Top:</span> <span class="player-name" id="blueTopPlayer"></span></div>
+                    <div class="role-slot"><span class="role-label">Jungle:</span> <span class="player-name" id="blueJunglePlayer"></span></div>
+                    <div class="role-slot"><span class="role-label">Mid:</span> <span class="player-name" id="blueMidPlayer"></span></div>
+                    <div class="role-slot"><span class="role-label">ADC:</span> <span class="player-name" id="blueAdcPlayer"></span></div>
+                    <div class="role-slot"><span class="role-label">Support:</span> <span class="player-name" id="blueSupportPlayer"></span></div>
+                </div>
+            </div>
+            <div class="final-team team-red">
+                <h3>Équipe Rouge</h3>
+                <div class="team-roles">
+                    <div class="role-slot"><span class="role-label">Top:</span> <span class="player-name" id="redTopPlayer"></span></div>
+                    <div class="role-slot"><span class="role-label">Jungle:</span> <span class="player-name" id="redJunglePlayer"></span></div>
+                    <div class="role-slot"><span class="role-label">Mid:</span> <span class="player-name" id="redMidPlayer"></span></div>
+                    <div class="role-slot"><span class="role-label">ADC:</span> <span class="player-name" id="redAdcPlayer"></span></div>
+                    <div class="role-slot"><span class="role-label">Support:</span> <span class="player-name" id="redSupportPlayer"></span></div>
+                </div>
+            </div>
+        </div>
+        <div class="teams-controls">
+            <button class="btn" id="startDraftFromTeams">Commencer la Draft</button>
+        </div>
+    </div>
+
+    <div class="draft-container">
+        <div class="team-section team-blue">
+            <h2 class="team-title">Équipe Bleue</h2>
+            
+            <div class="bans-section">
+                <div class="section-title">Bans (5)</div>
+                <div class="champion-grid" id="blueBans">
+                    <div class="champion-slot" data-slot="0"></div>
+                    <div class="champion-slot" data-slot="1"></div>
+                    <div class="champion-slot" data-slot="2"></div>
+                    <div class="champion-slot" data-slot="3"></div>
+                    <div class="champion-slot" data-slot="4"></div>
+                </div>
+            </div>
+
+            <div class="picks-section">
+                <div class="section-title">Picks (5)</div>
+                <div class="champion-grid" id="bluePicks">
+                    <div class="champion-slot" data-slot="0"></div>
+                    <div class="champion-slot" data-slot="1"></div>
+                    <div class="champion-slot" data-slot="2"></div>
+                    <div class="champion-slot" data-slot="3"></div>
+                    <div class="champion-slot" data-slot="4"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="team-section team-red">
+            <h2 class="team-title">Équipe Rouge</h2>
+            
+            <div class="bans-section">
+                <div class="section-title">Bans (5)</div>
+                <div class="champion-grid" id="redBans">
+                    <div class="champion-slot" data-slot="0"></div>
+                    <div class="champion-slot" data-slot="1"></div>
+                    <div class="champion-slot" data-slot="2"></div>
+                    <div class="champion-slot" data-slot="3"></div>
+                    <div class="champion-slot" data-slot="4"></div>
+                </div>
+            </div>
+
+            <div class="picks-section">
+                <div class="section-title">Picks (5)</div>
+                <div class="champion-grid" id="redPicks">
+                    <div class="champion-slot" data-slot="0"></div>
+                    <div class="champion-slot" data-slot="1"></div>
+                    <div class="champion-slot" data-slot="2"></div>
+                    <div class="champion-slot" data-slot="3"></div>
+                    <div class="champion-slot" data-slot="4"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="champions-pool">
+        <h3>Champions Disponibles</h3>
+        <div class="champions-list" id="championsList">
+            <!-- Champions will be loaded here -->
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn" id="startDraft">Commencer Draft</button>
+        <button class="btn" id="resetDraft">Reset Draft</button>
+    </div>
+
+    <script>
+        // Configuration du draft
+        const DRAFT_CONFIG = {
+            BAN_TIME: 30,
+            PICK_TIME: 30,
+            BANS_PER_TEAM: 5,
+            PICKS_PER_TEAM: 5
+        };
+
+        // Phases du draft
+        const DRAFT_PHASES = {
+            BAN_1: 'Ban Phase 1 (3 bans)',
+            PICK_1: 'Pick Phase 1 (3 picks)',
+            BAN_2: 'Ban Phase 2 (2 bans)',
+            PICK_2: 'Pick Phase 2 (2 picks)',
+            COMPLETE: 'Draft Terminé'
+        };
+
+        // Ordre des actions
+        const DRAFT_ORDER = [
+            { team: 'blue', action: 'ban' },
+            { team: 'red', action: 'ban' },
+            { team: 'blue', action: 'ban' },
+            { team: 'red', action: 'ban' },
+            { team: 'blue', action: 'ban' },
+            { team: 'red', action: 'ban' },
+            { team: 'blue', action: 'pick' },
+            { team: 'red', action: 'pick' },
+            { team: 'red', action: 'pick' },
+            { team: 'blue', action: 'pick' },
+            { team: 'blue', action: 'pick' },
+            { team: 'red', action: 'pick' },
+            { team: 'red', action: 'ban' },
+            { team: 'blue', action: 'ban' },
+            { team: 'red', action: 'ban' },
+            { team: 'blue', action: 'ban' },
+            { team: 'red', action: 'pick' },
+            { team: 'blue', action: 'pick' },
+            { team: 'blue', action: 'pick' },
+            { team: 'red', action: 'pick' }
+        ];
+
+        // Liste des champions (version simplifiée pour la démo)
+        const CHAMPIONS = [
+            'Aatrox', 'Ahri', 'Akali', 'Akshan', 'Alistar', 'Amumu', 'Anivia', 'Annie', 'Aphelios', 'Ashe',
+            'Azir', 'Bard', 'Blitzcrank', 'Brand', 'Braum', 'Caitlyn', 'Camille', 'Cassiopeia', 'ChoGath', 'Corki',
+            'Darius', 'Diana', 'Draven', 'DrMundo', 'Ekko', 'Elise', 'Evelynn', 'Ezreal', 'Fiddlesticks', 'Fiora',
+            'Fizz', 'Galio', 'Gangplank', 'Garen', 'Gnar', 'Gragas', 'Graves', 'Gwen', 'Hecarim', 'Heimerdinger',
+            'Illaoi', 'Irelia', 'Ivern', 'Janna', 'JarvanIV', 'Jax', 'Jayce', 'Jhin', 'Jinx', 'Kaisa',
+            'Kalista', 'Karma', 'Karthus', 'Kassadin', 'Katarina', 'Kayle', 'Kayn', 'Kennen', 'Khazix', 'Kindred',
+            'Kled', 'KogMaw', 'Leblanc', 'LeeSin', 'Leona', 'Lillia', 'Lissandra', 'Lucian', 'Lulu', 'Lux',
+            'Malphite', 'Malzahar', 'Maokai', 'MasterYi', 'MissFortune', 'Mordekaiser', 'Morgana', 'Nami', 'Nasus', 'Nautilus',
+            'Neeko', 'Nidalee', 'Nocturne', 'Nunu', 'Olaf', 'Orianna', 'Ornn', 'Pantheon', 'Poppy', 'Pyke',
+            'Qiyana', 'Quinn', 'Rakan', 'Rammus', 'RekSai', 'Rell', 'Renekton', 'Rengar', 'Riven', 'Rumble',
+            'Ryze', 'Samira', 'Sejuani', 'Senna', 'Seraphine', 'Sett', 'Shaco', 'Shen', 'Shyvana', 'Singed',
+            'Sion', 'Sivir', 'Skarner', 'Sona', 'Soraka', 'Swain', 'Sylas', 'Syndra', 'TahmKench', 'Taliyah',
+            'Talon', 'Taric', 'Teemo', 'Thresh', 'Tristana', 'Trundle', 'Tryndamere', 'TwistedFate', 'Twitch', 'Udyr',
+            'Urgot', 'Varus', 'Vayne', 'Veigar', 'VelKoz', 'Vex', 'Vi', 'Viego', 'Viktor', 'Vladimir',
+            'Volibear', 'Warwick', 'Wukong', 'Xayah', 'Xerath', 'XinZhao', 'Yasuo', 'Yone', 'Yorick', 'Yuumi',
+            'Zac', 'Zed', 'Zeri', 'Ziggs', 'Zilean', 'Zoe', 'Zyra'
+        ];
+
+        class DraftSimulator {
+            constructor() {
+                this.currentStep = 0;
+                this.timer = null;
+                this.timeLeft = DRAFT_CONFIG.BAN_TIME;
+                this.isDraftActive = false;
+                this.bannedChampions = new Set();
+                this.pickedChampions = new Set();
+                this.blueBans = [];
+                this.redBans = [];
+                this.bluePicks = [];
+                this.redPicks = [];
+                
+                this.initializeElements();
+                this.loadChampions();
+                this.bindEvents();
+            }
+
+            initializeElements() {
+                this.elements = {
+                    phaseIndicator: document.getElementById('phaseIndicator'),
+                    timer: document.getElementById('timer'),
+                    draftPhase: document.getElementById('draftPhase'),
+                    currentTurn: document.getElementById('currentTurn'),
+                    championsList: document.getElementById('championsList'),
+                    startDraft: document.getElementById('startDraft'),
+                    resetDraft: document.getElementById('resetDraft'),
+                    blueBans: document.getElementById('blueBans'),
+                    redBans: document.getElementById('redBans'),
+                    bluePicks: document.getElementById('bluePicks'),
+                    redPicks: document.getElementById('redPicks')
+                };
+            }
+
+            loadChampions() {
+                this.elements.championsList.innerHTML = '';
+                CHAMPIONS.forEach(champion => {
+                    const championElement = document.createElement('div');
+                    championElement.className = 'champion-item';
+                    championElement.dataset.champion = champion;
+                    
+                    const img = document.createElement('img');
+                    img.src = `https://ddragon.leagueoflegends.com/cdn/14.18.1/img/champion/${champion}.png`;
+                    img.alt = champion;
+                    img.onerror = () => {
+                        img.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBmaWxsPSIjMzMzIi8+Cjx0ZXh0IHg9IjMwIiB5PSIzNSIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjEwIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5MPC90ZXh0Pgo8L3N2Zz4K';
+                    };
+                    
+                    const name = document.createElement('div');
+                    name.className = 'name';
+                    name.textContent = champion;
+                    
+                    championElement.appendChild(img);
+                    championElement.appendChild(name);
+                    
+                    championElement.addEventListener('click', () => this.selectChampion(champion));
+                    
+                    this.elements.championsList.appendChild(championElement);
+                });
+            }
+
+            bindEvents() {
+                this.elements.startDraft.addEventListener('click', () => this.startDraft());
+                this.elements.resetDraft.addEventListener('click', () => this.resetDraft());
+            }
+
+            startDraft() {
+                if (this.isDraftActive) return;
+                
+                this.isDraftActive = true;
+                this.currentStep = 0;
+                this.elements.startDraft.textContent = 'Draft en cours...';
+                this.elements.startDraft.disabled = true;
+                
+                this.updateDraftState();
+                this.startTimer();
+            }
+
+            resetDraft() {
+                this.isDraftActive = false;
+                this.currentStep = 0;
+                this.timeLeft = DRAFT_CONFIG.BAN_TIME;
+                this.bannedChampions.clear();
+                this.pickedChampions.clear();
+                this.blueBans = [];
+                this.redBans = [];
+                this.bluePicks = [];
+                this.redPicks = [];
+                
+                if (this.timer) {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+                
+                this.elements.startDraft.textContent = 'Commencer Draft';
+                this.elements.startDraft.disabled = false;
+                this.elements.phaseIndicator.textContent = 'Phase de Draft by ElieTePineTaMere';
+                this.elements.draftPhase.textContent = 'Prêt à commencer';
+                this.elements.currentTurn.textContent = 'Cliquez sur "Commencer Draft" pour démarrer';
+                this.elements.timer.textContent = '30';
+                
+                this.clearAllSlots();
+                this.updateChampionAvailability();
+            }
+
+            updateDraftState() {
+                if (this.currentStep >= DRAFT_ORDER.length) {
+                    this.completeDraft();
+                    return;
+                }
+                
+                const currentAction = DRAFT_ORDER[this.currentStep];
+                const team = currentAction.team;
+                const action = currentAction.action;
+                
+                this.elements.currentTurn.textContent = `Tour de l'${team === 'blue' ? 'Équipe Bleue' : 'Équipe Rouge'} - ${action === 'ban' ? 'Ban' : 'Pick'}`;
+                
+                // Mettre à jour la phase
+                if (this.currentStep < 6) {
+                    this.elements.draftPhase.textContent = DRAFT_PHASES.BAN_1;
+                } else if (this.currentStep < 12) {
+                    this.elements.draftPhase.textContent = DRAFT_PHASES.PICK_1;
+                } else if (this.currentStep < 16) {
+                    this.elements.draftPhase.textContent = DRAFT_PHASES.BAN_2;
+                } else {
+                    this.elements.draftPhase.textContent = DRAFT_PHASES.PICK_2;
+                }
+                
+                // Définir le temps selon l'action
+                this.timeLeft = action === 'ban' ? DRAFT_CONFIG.BAN_TIME : DRAFT_CONFIG.PICK_TIME;
+                this.elements.timer.textContent = this.timeLeft;
+            }
+
+            startTimer() {
+                this.timer = setInterval(() => {
+                    this.timeLeft--;
+                    this.elements.timer.textContent = this.timeLeft;
+                    
+                    if (this.timeLeft <= 0) {
+                        this.autoSkip();
+                    }
+                }, 1000);
+            }
+
+            autoSkip() {
+                if (this.timer) {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+                
+                this.currentStep++;
+                this.updateDraftState();
+                
+                if (this.isDraftActive) {
+                    this.startTimer();
+                }
+            }
+
+            selectChampion(champion) {
+                if (!this.isDraftActive) return;
+                if (this.bannedChampions.has(champion) || this.pickedChampions.has(champion)) return;
+                
+                const currentAction = DRAFT_ORDER[this.currentStep];
+                const team = currentAction.team;
+                const action = currentAction.action;
+                
+                if (action === 'ban') {
+                    this.banChampion(champion, team);
+                } else {
+                    this.pickChampion(champion, team);
+                }
+                
+                this.nextStep();
+            }
+
+            banChampion(champion, team) {
+                this.bannedChampions.add(champion);
+                
+                if (team === 'blue') {
+                    this.blueBans.push(champion);
+                    this.updateBanSlots('blue', this.blueBans);
+                } else {
+                    this.redBans.push(champion);
+                    this.updateBanSlots('red', this.redBans);
+                }
+                
+                this.updateChampionAvailability();
+                this.playLockSound();
+            }
+
+            pickChampion(champion, team) {
+                this.pickedChampions.add(champion);
+                
+                if (team === 'blue') {
+                    this.bluePicks.push(champion);
+                    this.updatePickSlots('blue', this.bluePicks);
+                } else {
+                    this.redPicks.push(champion);
+                    this.updatePickSlots('red', this.redPicks);
+                }
+                
+                this.updateChampionAvailability();
+                this.playLockSound();
+            }
+
+            updateBanSlots(team, bans) {
+                const slots = team === 'blue' ? this.elements.blueBans : this.elements.redBans;
+                const slotIndex = bans.length - 1;
+                
+                if (slotIndex >= 0 && slotIndex < 5) {
+                    const slot = slots.children[slotIndex];
+                    const champion = bans[slotIndex];
+                    
+                    const img = document.createElement('img');
+                    img.src = `https://ddragon.leagueoflegends.com/cdn/14.18.1/img/champion/${champion}.png`;
+                    img.alt = champion;
+                    img.onerror = () => {
+                        img.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjUwIiBoZWlnaHQ9IjUwIiBmaWxsPSIjMzMzIi8+Cjx0ZXh0IHg9IjI1IiB5PSIzMCIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjgiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkw8L3RleHQ+Cjwvc3ZnPgo=';
+                    };
+                    
+                    const name = document.createElement('div');
+                    name.className = 'champion-name';
+                    name.textContent = champion;
+                    
+                    slot.innerHTML = '';
+                    slot.appendChild(img);
+                    slot.appendChild(name);
+                    slot.classList.add('banned', 'fade-in');
+                }
+            }
+
+            updatePickSlots(team, picks) {
+                const slots = team === 'blue' ? this.elements.bluePicks : this.elements.redPicks;
+                const slotIndex = picks.length - 1;
+                
+                if (slotIndex >= 0 && slotIndex < 5) {
+                    const slot = slots.children[slotIndex];
+                    const champion = picks[slotIndex];
+                    
+                    const img = document.createElement('img');
+                    img.src = `https://ddragon.leagueoflegends.com/cdn/14.18.1/img/champion/${champion}.png`;
+                    img.alt = champion;
+                    img.onerror = () => {
+                        img.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjUwIiBoZWlnaHQ9IjUwIiBmaWxsPSIjMzMzIi8+Cjx0ZXh0IHg9IjI1IiB5PSIzMCIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjgiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkw8L3RleHQ+Cjwvc3ZnPgo=';
+                    };
+                    
+                    const name = document.createElement('div');
+                    name.className = 'champion-name';
+                    name.textContent = champion;
+                    
+                    slot.innerHTML = '';
+                    slot.appendChild(img);
+                    slot.appendChild(name);
+                    slot.classList.add('picked', 'fade-in');
+                }
+            }
+
+            updateChampionAvailability() {
+                const championItems = this.elements.championsList.querySelectorAll('.champion-item');
+                championItems.forEach(item => {
+                    const champion = item.dataset.champion;
+                    if (this.bannedChampions.has(champion) || this.pickedChampions.has(champion)) {
+                        item.classList.add('unavailable');
+                    } else {
+                        item.classList.remove('unavailable');
+                    }
+                });
+            }
+
+            clearAllSlots() {
+                const allSlots = [
+                    ...this.elements.blueBans.children,
+                    ...this.elements.redBans.children,
+                    ...this.elements.bluePicks.children,
+                    ...this.elements.redPicks.children
+                ];
+                
+                allSlots.forEach(slot => {
+                    slot.innerHTML = '';
+                    slot.classList.remove('banned', 'picked', 'fade-in');
+                });
+            }
+
+            nextStep() {
+                if (this.timer) {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+                
+                this.currentStep++;
+                this.updateDraftState();
+                
+                if (this.isDraftActive) {
+                    this.startTimer();
+                }
+            }
+
+            completeDraft() {
+                this.isDraftActive = false;
+                if (this.timer) {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+                
+                this.elements.phaseIndicator.textContent = 'Draft Terminé';
+                this.elements.draftPhase.textContent = DRAFT_PHASES.COMPLETE;
+                this.elements.currentTurn.textContent = 'Draft terminé ! Toutes les équipes sont prêtes.';
+                this.elements.timer.textContent = '0';
+                this.elements.startDraft.textContent = 'Draft Terminé';
+                
+                // Ajouter un effet de célébration
+                document.body.classList.add('glowing');
+                setTimeout(() => {
+                    document.body.classList.remove('glowing');
+                }, 3000);
+            }
+
+            playLockSound() {
+                // Créer un son simple avec Web Audio API
+                try {
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    
+                    oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+                    oscillator.frequency.exponentialRampToValueAtTime(400, audioContext.currentTime + 0.1);
+                    
+                    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                    
+                    oscillator.start(audioContext.currentTime);
+                    oscillator.stop(audioContext.currentTime + 0.1);
+                } catch (e) {
+                    // Ignorer les erreurs audio
+                }
+            }
+        }
+
+        // Fonction pour charger et afficher les équipes finales
+        function loadFinalTeams() {
+            const teamsData = localStorage.getItem('lolTeams');
+            if (teamsData) {
+                const teams = JSON.parse(teamsData);
+                
+                // Afficher les équipes
+                document.getElementById('teamsDisplay').style.display = 'block';
+                document.querySelector('.draft-container').style.display = 'none';
+                document.querySelector('.champions-pool').style.display = 'none';
+                document.querySelector('.controls').style.display = 'none';
+                
+                // Remplir l'équipe bleue
+                if (teams.blue) {
+                    document.getElementById('blueTopPlayer').textContent = teams.blue.top || '';
+                    document.getElementById('blueJunglePlayer').textContent = teams.blue.jungle || '';
+                    document.getElementById('blueMidPlayer').textContent = teams.blue.mid || '';
+                    document.getElementById('blueAdcPlayer').textContent = teams.blue.adc || '';
+                    document.getElementById('blueSupportPlayer').textContent = teams.blue.support || '';
+                }
+                
+                // Remplir l'équipe rouge
+                if (teams.red) {
+                    document.getElementById('redTopPlayer').textContent = teams.red.top || '';
+                    document.getElementById('redJunglePlayer').textContent = teams.red.jungle || '';
+                    document.getElementById('redMidPlayer').textContent = teams.red.mid || '';
+                    document.getElementById('redAdcPlayer').textContent = teams.red.adc || '';
+                    document.getElementById('redSupportPlayer').textContent = teams.red.support || '';
+                }
+                
+                // Bouton pour commencer la draft
+                document.getElementById('startDraftFromTeams').addEventListener('click', () => {
+                    document.getElementById('teamsDisplay').style.display = 'none';
+                    document.querySelector('.draft-container').style.display = 'flex';
+                    document.querySelector('.champions-pool').style.display = 'block';
+                    document.querySelector('.controls').style.display = 'block';
+                    new DraftSimulator();
+                });
+            } else {
+                // Pas d'équipes trouvées, démarrer directement le draft
+                new DraftSimulator();
+            }
+        }
+
+        // Initialiser le simulateur de draft
+        document.addEventListener('DOMContentLoaded', () => {
+            loadFinalTeams();
+        });
+    </script>
+</body>
+</html>
